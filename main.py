@@ -1,23 +1,28 @@
 import json
 import os
+import sys
 from pathlib import Path
 
-CEILING = 600
+LIMIT = 600
+SOURCE = Path(__file__).resolve().parent / "entry.txt"
 
-def pull_pitch():
-    base = Path(__file__).resolve().parent
-    blob = (base / "entry.txt").read_bytes()
-    return blob.decode("utf-8").strip()
 
-def place(pitch):
-    deck = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-    deck.mkdir(parents=True, exist_ok=True)
-    (deck / "entry.txt").write_text(pitch + "\n", encoding="utf-8")
+def read_pitch():
+    raw = SOURCE.read_text(encoding="utf-8")
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    return " ".join(lines)
 
-pitch = pull_pitch()
-size = len(pitch)
-verdict = "served" if 0 < size <= CEILING else "rejected"
-if verdict != "served":
-    raise SystemExit("pitch %d chars vs ceiling %d" % (size, CEILING))
-place(pitch)
-print(json.dumps({"pitch_chars": size, "cap": CEILING, "verdict": verdict, "oven": "piza-r2-1202"}))
+
+def emit(pitch):
+    target = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    target.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps({"chars": len(pitch), "limit": LIMIT, "pitch": pitch})
+    (target / "verdict.json").write_text(payload, encoding="utf-8")
+    (target / "entry.txt").write_text(pitch, encoding="utf-8")
+    sys.stdout.write(payload + "\n")
+    if not 0 < len(pitch) <= LIMIT:
+        raise SystemExit(f"pitch is {len(pitch)} chars, must be 1..{LIMIT}")
+
+
+if __name__ == "__main__":
+    emit(read_pitch())
