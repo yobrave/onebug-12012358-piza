@@ -1,36 +1,23 @@
 import json
 import os
+from pathlib import Path
 
+CEILING = 600
 
-class PitchJob:
-    REF = "u-rainaaprilia-pitch-the-1-kg-high-protein-pizza-ad5f47f0"
-    ROOF = 600
-    NOTE = "piza-12012358"
+def pull_pitch():
+    base = Path(__file__).resolve().parent
+    blob = (base / "entry.txt").read_bytes()
+    return blob.decode("utf-8").strip()
 
-    def __init__(self) -> None:
-        self.home = os.path.dirname(os.path.abspath(__file__))
+def place(pitch):
+    deck = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    deck.mkdir(parents=True, exist_ok=True)
+    (deck / "entry.txt").write_text(pitch + "\n", encoding="utf-8")
 
-    def harvest(self) -> str:
-        with open(os.path.join(self.home, "entry.txt"), "rb") as fh:
-            return fh.read().decode("utf-8").strip()
-
-    def deliver(self, text: str) -> dict:
-        n = len(text)
-        good = 0 < n <= self.ROOF
-        out_root = os.environ.get("MAKEFUN_OUTPUT_DIR") or "out"
-        os.makedirs(out_root, exist_ok=True)
-        if good:
-            with open(
-                os.path.join(out_root, "entry.txt"), "w", encoding="utf-8", newline="\n"
-            ) as fh:
-                fh.write(text + "\n")
-        return {"ref": self.REF, "size": n, "roof": self.ROOF, "good": good, "note": self.NOTE}
-
-
-def main() -> None:
-    job = PitchJob()
-    print(json.dumps(job.deliver(job.harvest())))
-
-
-if __name__ == "__main__":
-    main()
+pitch = pull_pitch()
+size = len(pitch)
+verdict = "served" if 0 < size <= CEILING else "rejected"
+if verdict != "served":
+    raise SystemExit("pitch %d chars vs ceiling %d" % (size, CEILING))
+place(pitch)
+print(json.dumps({"pitch_chars": size, "cap": CEILING, "verdict": verdict, "oven": "piza-r2-1202"}))
